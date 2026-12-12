@@ -85,19 +85,54 @@ function check_nor_file() {
   rm -rf /usr/lib/systemd/system/gost.service
   rm -rf /usr/bin/gost
 }
+function set_ipv4_only() {
+  local mode="$1"
+  if [[ ! -f /usr/lib/systemd/system/gost.service ]]; then
+    echo -e "${Error} 未找到 gost.service，请先安装 gost"
+    return 1
+  fi
+  sed -i 's/\r$//' /usr/lib/systemd/system/gost.service
+  sed -i '/^RestrictAddressFamilies=/d' /usr/lib/systemd/system/gost.service
+  if [[ "$mode" == "enable" ]]; then
+    sed -i '/^\[Service\]/a RestrictAddressFamilies=AF_INET AF_UNIX' /usr/lib/systemd/system/gost.service
+    echo -e "${Info} 已配置 gost 仅使用 IPv4 出口"
+  else
+    echo -e "${Info} 已关闭仅使用 IPv4 出口，恢复默认网络配置"
+  fi
+}
 function configure_ipv4_only() {
   echo -e "是否配置 gost 仅使用 IPv4 出口？（将禁用 gost 进程的 IPv6 网络）"
   read -e -p "是否仅使用 IPv4 出口？[y/n]:" ipv4_only
   [[ -z ${ipv4_only} ]] && ipv4_only="n"
   if [[ ${ipv4_only} == [Yy] ]]; then
-    if [[ -f /usr/lib/systemd/system/gost.service ]]; then
-      sed -i 's/\r$//' /usr/lib/systemd/system/gost.service
-      sed -i '/^RestrictAddressFamilies=/d' /usr/lib/systemd/system/gost.service
-      sed -i '/^\[Service\]/a RestrictAddressFamilies=AF_INET AF_UNIX' /usr/lib/systemd/system/gost.service
-      echo -e "${Info} 已配置 gost 仅使用 IPv4 出口"
-    else
-      echo -e "${Error} 未找到 gost.service，无法配置仅使用 IPv4 出口"
-    fi
+    set_ipv4_only enable
+  fi
+}
+function manage_ipv4_only() {
+  check_root
+  if [[ ! -f /usr/lib/systemd/system/gost.service ]]; then
+    echo -e "${Error} 未找到 gost.service，请先安装 gost"
+    exit 1
+  fi
+  if grep -q '^RestrictAddressFamilies=AF_INET AF_UNIX' /usr/lib/systemd/system/gost.service; then
+    ipv4_status="${Green_font_prefix}已开启${Font_color_suffix}"
+  else
+    ipv4_status="${Red_font_prefix}未开启${Font_color_suffix}"
+  fi
+  echo -e "------------------------------------------------------------------"
+  echo -e "gost 仅使用 IPv4 出口配置（当前状态: ${ipv4_status}）"
+  echo -e "-----------------------------------"
+  echo -e "[1] 开启仅使用 IPv4 出口（禁用 gost 进程的 IPv6 网络）"
+  echo -e "[2] 关闭仅使用 IPv4 出口（恢复默认双栈网络）"
+  echo -e "-----------------------------------"
+  read -p "请选择: " numipv4
+  if [ "$numipv4" == "1" ]; then
+    set_ipv4_only enable && systemctl daemon-reload && systemctl restart gost && echo -e "${Info} 服务已重启，配置已生效"
+  elif [ "$numipv4" == "2" ]; then
+    set_ipv4_only disable && systemctl daemon-reload && systemctl restart gost && echo -e "${Info} 服务已重启，配置已生效"
+  else
+    echo "type error, please try again"
+    exit 1
   fi
 }
 function Install_ct() {
@@ -935,8 +970,9 @@ echo && echo -e "                 gost 一键安装配置脚本"${Red_font_prefi
 ————————————
  ${Green_font_prefix}10.${Font_color_suffix} gost定时重启配置
  ${Green_font_prefix}11.${Font_color_suffix} 自定义TLS证书配置
+ ${Green_font_prefix}12.${Font_color_suffix} 配置仅使用IPv4出口
 ————————————" && echo
-read -e -p " 请输入数字 [1-9]:" num
+read -e -p " 请输入数字 [1-12]:" num
 case "$num" in
 1)
   Install_ct
@@ -991,7 +1027,10 @@ case "$num" in
 11)
   cert
   ;;
+12)
+  manage_ipv4_only
+  ;;
 *)
-  echo "请输入正确数字 [1-9]"
+  echo "请输入正确数字 [1-12]"
   ;;
 esac
