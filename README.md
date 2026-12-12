@@ -1,70 +1,82 @@
-# Multi-EasyGost一键脚本使用指南
-***
-## 感谢: 
-1. 感谢 @ginuerzh 大佬开发的 [gost](https://github.com/ginuerzh/gost) 隧道程序 ，功能强大使用简单，想要详细了解的朋友可以查看[官方文档](https://docs.ginuerzh.xyz/gost/)
-2. 感谢 @风萧萧兮易水寒 大佬的[原始脚本](https://www.fiisi.com/?p=125)
-3. 感谢 @ STSDUST 提供的EasyGost脚本（已删库），此脚本是基于其进行修改增强
-***
-## 简介
+# Multi-EasyGost 一键脚本
 
-> 项目地址及帮助文档:  
-> https://github.com/loadinghtml/Multi-EasyGost
-***
-## 脚本
+基于 [gost v2.11.2](https://github.com/ginuerzh/gost) 的多规则一键安装与管理脚本，使用 `systemd` 托管服务，支持多条转发/代理规则同时生效、国内镜像加速以及一键限制仅使用 IPv4 出口。
 
-* 启动脚本
+> 注：由于 gost `v2.11.2` 功能稳定，本脚本固定采用该版本。
+
+## 快速开始
+
+### 标准启动
 
 ```bash
 wget --no-check-certificate -O gost.sh https://raw.githubusercontent.com/loadinghtml/Multi-EasyGost/v2/gost.sh && chmod +x gost.sh && ./gost.sh
 ```
 
-* 国内加速启动脚本
+### 国内加速启动（gh-proxy.org）
 
 ```bash
 wget --no-check-certificate -O gost.sh https://gh-proxy.org/https://raw.githubusercontent.com/loadinghtml/Multi-EasyGost/v2/gost.sh && chmod +x gost.sh && ./gost.sh
 ```
 
-* 再次运行本脚本只需要输入 `./gost.sh` 回车即可
+后续再次运行脚本只需执行：
 
-> 注：由于 gost v2.11.2 功能稳定，此脚本将一直采用该版本，后续不再跟随官方更新
+```bash
+./gost.sh
+```
 
-## 功能
+## 功能特性
 
-### 原脚本功能
+- **systemd 托管**：机器重启后规则自动生效，无需 `screen` 或 `tmux`。
+- **多规则并存**：同一实例同时管理多条转发与代理规则。
+- **丰富的传输类型**：
+  - `tcp + udp` 不加密转发
+  - `relay+tls` / `relay+ws` / `relay+wss` 加密中转与落地解密
+  - 落地机一键创建 `shadowsocks` / `socks5` / `http` 代理
+  - 多落地均衡负载（支持 `round` / `random` / `fifo`）
+  - CDN 自选节点 IP 转发
+- **自定义 TLS 证书**：支持落地机通过 ACME 一键申请证书或手动上传证书，中转机可开启证书校验。
+- **仅使用 IPv4 出口**：安装时可选择禁用 `gost` 进程的 IPv6 网络，已安装后也可通过菜单随时开启或关闭。
+- **国内加速下载**：安装时支持通过 `gh-proxy.org` 加速拉取二进制与配置文件。
+- **运维辅助**：支持定时重启任务配置与脚本自动检查更新。
 
-- 实现了systemd及gost配置文件对gost进行管理
-- 在不借助其他工具(如screen)的情况下实现多条转发规则同时生效
-- 机器reboot后转发不失效
-- 支持传输类型：
-  - tcp+udp不加密转发
-  -  relay+tls加密
+## 菜单说明
 
-### 此脚本新增功能
+| 编号 | 功能 |
+| :--- | :--- |
+| `1` | 安装 gost（可选国内镜像加速与仅使用 IPv4 出口） |
+| `2` | 更新 gost |
+| `3` | 卸载 gost |
+| `4` | 启动 gost |
+| `5` | 停止 gost |
+| `6` | 重启 gost |
+| `7` | 新增 gost 转发/代理配置 |
+| `8` | 查看现有 gost 配置 |
+| `9` | 删除一则 gost 配置 |
+| `10` | gost 定时重启配置 |
+| `11` | 自定义 TLS 证书配置 |
+| `12` | 配置仅使用 IPv4 出口（已安装可随时开启/关闭） |
 
-- 增加了传输类型选择功能
-- 新支持传输类型
-  - relay+ws
-  - relay+wss
-- 落地机一键创建ss/socks5/http代理 (gost内置)
-- 支持多传输类型的多落地简单型均衡负载
-- ~~增加gost国内加速下载镜像~~（被恶意刷流量导致我损失，不再提供）
-- 简单创建或删除gost定时重启任务
-- 脚本自动检查更新
-- 转发CDN自选节点ip
-- 支持自定义tls证书，落地可一键申请证书，中转可开启证书校验
+## 验证仅使用 IPv4 出口
 
-## 功能展示
+开启后会在 `/usr/lib/systemd/system/gost.service` 中写入 `RestrictAddressFamilies=AF_INET AF_UNIX` 并自动重载重启服务。可通过以下命令验证：
 
-![iShot2020-12-14下午05.42.23.png](https://i.loli.net/2020/12/14/q75PO6s2DMIcUKB.png)
+```bash
+# 查看 systemd 限制是否已生效
+systemctl show gost -p RestrictAddressFamilies
+```
 
-![iShot2020-12-14下午05.42.39.png](https://i.loli.net/2020/12/14/vzpGlWmPtCrneOY.png)
+如果配置了 `socks5` 代理（以端口 `65531` 为例）：
 
-![2](https://i.loli.net/2020/10/16/fBHgwStVQxc821z.png)
+```bash
+# 测试双栈站点（应返回 IPv4 地址）
+curl -x socks5h://用户名:密码@127.0.0.1:65531 https://api64.ipify.org
 
-![3](https://i.loli.net/2020/10/16/xgZ6eVAwSzDUFjO.png)
+# 测试纯 IPv6 站点（应连接失败）
+curl -x socks5h://用户名:密码@127.0.0.1:65531 https://ipv6.icanhazip.com
+```
 
-![4](https://i.loli.net/2020/10/16/lt6uAzI5X7yYWhr.png)
+## 致谢
 
-![iShot2020-12-14下午05.43.46.png](https://i.loli.net/2020/12/14/YjiFTMCKs8lANbI.png)
-
-![iShot2020-12-14下午05.43.11.png](https://i.loli.net/2020/12/14/VIcQSsoUaqpzx5T.png)
+- [@ginuerzh](https://github.com/ginuerzh) 开发的 [gost](https://github.com/ginuerzh/gost)
+- [@KANIKIG](https://github.com/KANIKIG) 维护的 [Multi-EasyGost](https://github.com/KANIKIG/Multi-EasyGost)
+- [@风萧萧兮易水寒](https://www.fiisi.com/?p=125) 与 @STSDUST 提供的原始脚本
