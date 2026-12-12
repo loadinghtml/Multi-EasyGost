@@ -85,6 +85,21 @@ function check_nor_file() {
   rm -rf /usr/lib/systemd/system/gost.service
   rm -rf /usr/bin/gost
 }
+function configure_ipv4_only() {
+  echo -e "是否配置 gost 仅使用 IPv4 出口？（将禁用 gost 进程的 IPv6 网络）"
+  read -e -p "是否仅使用 IPv4 出口？[y/n]:" ipv4_only
+  [[ -z ${ipv4_only} ]] && ipv4_only="n"
+  if [[ ${ipv4_only} == [Yy] ]]; then
+    if [[ -f /usr/lib/systemd/system/gost.service ]]; then
+      sed -i 's/\r$//' /usr/lib/systemd/system/gost.service
+      sed -i '/^RestrictAddressFamilies=/d' /usr/lib/systemd/system/gost.service
+      sed -i '/^\[Service\]/a RestrictAddressFamilies=AF_INET AF_UNIX' /usr/lib/systemd/system/gost.service
+      echo -e "${Info} 已配置 gost 仅使用 IPv4 出口"
+    else
+      echo -e "${Error} 未找到 gost.service，无法配置仅使用 IPv4 出口"
+    fi
+  fi
+}
 function Install_ct() {
   check_root
   check_nor_file
@@ -115,6 +130,9 @@ function Install_ct() {
     mkdir /etc/gost && wget --no-check-certificate https://raw.githubusercontent.com/KANIKIG/Multi-EasyGost/master/config.json && mv config.json /etc/gost && chmod -R 777 /etc/gost
   fi
 
+  configure_ipv4_only
+
+  systemctl daemon-reload
   systemctl enable gost && systemctl restart gost
   echo "------------------------------"
   if test -a /usr/bin/gost -a /usr/lib/systemctl/gost.service -a /etc/gost/config.json; then
